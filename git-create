@@ -51,6 +51,43 @@ license() {
 	fi
 }
 
+# Offer to create the GitHub repository with gh and add it as origin.
+# Returns non-zero if gh isn't usable, the user declines or creation fails, so the caller can fall back.
+github_create() {
+	command -v gh > /dev/null || return 1
+	if ! gh auth status > /dev/null 2>&1; then
+		echo "gh is installed but not logged in (run 'gh auth login' to create repositories from here)."
+		return 1
+	fi
+	local answer owner visibility
+	read -p "Create the repository on GitHub with gh? [y/N]:" answer
+	[[ "$answer" =~ ^[Yy] ]] || return 1
+	# gh adds origin only after creating the repository, so an existing origin would leave an orphan on GitHub
+	if git remote get-url origin > /dev/null 2>&1; then
+		echo "Remote origin already set to $(git remote get-url origin), not creating a GitHub repository."
+		return 0
+	fi
+	read -p "Visibility (private/public/internal) [private]:" visibility
+	visibility=${visibility:-private}
+	case "$visibility" in
+		private|public|internal) ;;
+		*) echo "Unknown visibility '$visibility', using private."; visibility=private ;;
+	esac
+	local user=$(gh api user --jq .login)
+	read -p "Owner (user or organization) [$user]:" owner
+	owner=${owner:-$user}
+	local name=$(basename `pwd`)
+	# Only GitHub can say whether the owner accepts new repositories, so try and ask again on failure
+	while [ -n "$owner" ]; do
+		echo "Creating $visibility repository $owner/$name on GitHub..."
+		gh repo create "$owner/$name" "--$visibility" --source=. --remote=origin && return 0
+		echo "GitHub repository $owner/$name was not created (see the error above)."
+		owner=""
+		read -p "Try another owner (blank to skip GitHub creation):" owner
+	done
+	return 1
+}
+
 readme() {
 	sed -i -e 's/{license}/'"$1"'/g' README.md
 }
@@ -90,7 +127,7 @@ main() {
 	if [ ! -z $remote ]; then
 		echo "Adding remote origin $remote"
 		eval "git remote add origin $remote"
-    else
+    elif ! github_create; then
         read -p "Enter github user to add remote url (blank to skip):" remote;
         if [ ! -z "$remote" ]; then
             echo "Adding remote origin git@github.com:$remote/$(basename `pwd`).git"

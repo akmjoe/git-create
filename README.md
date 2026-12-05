@@ -25,6 +25,10 @@ Takes the following optional parameters:
 * `-h` Show usage options
 * `-v` Display version
 
+If no remote is given and the [GitHub CLI](https://cli.github.com/) (`gh`) is installed and logged in,
+it offers to create the repository on GitHub (owner and visibility prompted, private by default) and adds it as `origin`.
+Otherwise, or if you decline, it asks for a GitHub user to build the remote URL from.
+
 To add a license, save it as a plain text file in the [templates](templates/) directory.
 
 The [readme](templates/readme) template can be edited as you wish. {license} will be automatically replaced by the name of the license file.
