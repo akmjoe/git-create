@@ -19,6 +19,7 @@ Open the terminal in the directory you want to initialize as a git directory,
 and run the command `git create`.
 
 Takes the following optional parameters:
+* `<path>` Create the repository there, absolute or relative, making the directory if needed (prompted for if not given; Enter uses the current directory)
 * `-l <license>` Use defined license
 * `-r <path-to-remote>` Add a remote origin
 * `-f` Force overwrite license

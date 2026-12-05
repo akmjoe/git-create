@@ -1,7 +1,11 @@
 #!/bin/bash
 
+# Resolved before main changes directory, so templates are found even when run by a relative path
+SCRIPT_DIR=$(cd "$(dirname "$(echo "$0" | sed -e 's,\\,/,g')")" && pwd)
+
 usage() {
-    echo "usage: git create [-l <license>] [-r <remote_url>] [-f | --force]"
+    echo "usage: git create [-l <license>] [-r <remote_url>] [-f | --force] [<path>]"
+    echo "Creates the repository at <path> (made if missing); prompted for if not given, default current directory."
     echo "If license is not found and not specified, it will be prompted for."
     echo "If license already exists, use -f to overwrite with a new one."
 }
@@ -16,7 +20,7 @@ license() {
 		echo "License file already exists, skipping. Use -f to override."
 		return 0;
 	fi
-	local workingdir=$(dirname "$(echo "$0" | sed -e 's,\\,/,g')")
+	local workingdir="$SCRIPT_DIR"
 	if [ ! -z $2 ] && [ -f "${workingdir}/templates/$2" ]; then
 		cp "${workingdir}/templates/$2" "LICENSE.md"
 		echo "Created $2 License..."
@@ -114,9 +118,24 @@ main() {
 			"-f"|"--force")
 				force=true
 				;;
+			-*)
+				echo "Unknown option: $1" >&2; usage; exit 1
+				;;
+			*)
+				path="$1"
+				;;
 		esac
 		shift
    done
+	if [ -z "$path" ]; then
+		read -p "Repository path [$(pwd)]:" path
+		# read doesn't expand ~ the way the shell does for an argument
+		path="${path/#\~/$HOME}"
+	fi
+	if [ -n "$path" ]; then
+		mkdir -p -- "$path" && cd -- "$path" || exit 1
+		echo "Creating repository in $(pwd)"
+	fi
 	# if we are here, intialize
 	if [ ! -d ".git" ]; then
 		echo "Initializing git repository...";
@@ -140,8 +159,7 @@ main() {
 		new=0
 	else
 		echo "Creating readme file..."
-		local workingdir=$(dirname "$(echo "$0" | sed -e 's,\\,/,g')")
-		cp "${workingdir}/templates/readme" "README.md"
+		cp "${SCRIPT_DIR}/templates/readme" "README.md"
 		new=1
 	fi
 	# now add license 
